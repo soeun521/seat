@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>우리 반 자리 배치기</title>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  
+  <style>
+    body { font-family: 'Jua', sans-serif; background-color: #fff3e0; margin: 0; padding: 20px; text-align: center; color: #5d4037; }
+    h1 { color: #d84315; font-size: 36px; text-shadow: 2px 2px #ffe0b2; margin-bottom: 5px; }
+    
+    /* 화면을 넓게 쓰기 위해 컨테이너 크기 확장 */
+    .container { max-width: 1300px; margin: 0 auto; background: white; padding: 30px; border-radius: 20px; box-shadow: 0 8px 16px rgba(0,0,0,0.1); border: 4px solid #ffcc80; }
+    
+    .step { display: none; }
+    .active { display: block; animation: fadeIn 0.4s; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    input[type="number"], input[type="text"] { font-family: 'Jua', sans-serif; padding: 8px; font-size: 18px; border: 3px solid #ccc; border-radius: 8px; outline: none; text-align: center; }
+    input[type="text"]:focus { border-color: #ffb74d; background-color: #fff8e1; }
+    
+    button { font-family: 'Jua', sans-serif; padding: 10px 20px; font-size: 18px; border-radius: 12px; border: 3px solid #5d4037; cursor: pointer; background-color: #ffb74d; color: #5d4037; transition: 0.1s; box-shadow: 2px 2px 0 #5d4037; margin: 5px; }
+    button:active { transform: translate(2px, 2px); box-shadow: 0 0 0; }
+    .btn-next { background-color: #4caf50; color: white; font-size: 20px; padding: 12px 25px; }
+    .btn-action { background-color: #29b6f6; color: white; }
+
+    .setup-box { display: inline-block; background: #fafafa; padding: 20px; border-radius: 15px; border: 2px dashed #ffcc80; margin: 10px; }
+    .total-count { font-size: 24px; color: #e53935; font-weight: bold; margin-top: 10px; }
+    
+    .name-input-grid { display: flex; justify-content: center; gap: 30px; margin-top: 20px; }
+    .name-column { display: flex; flex-direction: column; gap: 10px; align-items: center; width: 220px; padding: 15px; border-radius: 10px; }
+    .col-boy { background-color: #e3f2fd; border: 3px solid #90caf9; }
+    .col-girl { background-color: #fce4ec; border: 3px solid #f48fb1; }
+    .name-row { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+    .name-row label { font-size: 18px; width: 60px; text-align: left; }
+    .name-row input { width: 110px; }
+
+    /* 교실 크기 */
+    .classroom-area { position: relative; width: 850px; height: 650px; margin: 0 auto; background-color: #f1f8e9; border: 5px solid #8d6e63; border-radius: 15px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    
+    .draggable-obj { position: absolute; cursor: grab; user-select: none; box-shadow: 3px 3px 5px rgba(0,0,0,0.3); z-index: 10; }
+    .draggable-obj:active { cursor: grabbing; }
+    .chalkboard { width: 300px; background-color: #2e7d32; color: white; font-size: 24px; padding: 15px; border: 8px solid #5d4037; border-radius: 10px; top: 10px; left: 275px; }
+    .door { background-color: #795548; color: white; padding: 15px 10px; border: 4px solid #4e342e; border-radius: 5px; font-size: 18px; writing-mode: vertical-rl; top: 10px; left: 10px; }
+    
+    #gridContainer { display: grid; gap: 10px; z-index: 1; }
+
+    /* 책상 디자인 (번호+이름을 위해 너비 확보) */
+    .desk { width: 95px; height: 65px; background-color: #d7ccc8; border: 3px solid #8d6e63; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; position: relative; box-shadow: 2px 2px 0 #8d6e63; transition: 0.2s; }
+    .desk.active-desk { background-color: #ffe0b2; cursor: pointer; }
+    .desk.active-desk:hover { background-color: #ffcc80; }
+    .desk.locked { border-color: #d32f2f; background-color: #ffcdd2; }
+    
+    /* 3단계 레이아웃 */
+    .layout-step3 { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; text-align: left; margin-top: 15px; }
+    
+    /* 명단 영역 (스크롤바 적용, 너비 420px로 여유 있게) */
+    .sidebar { width: 420px; max-height: 650px; overflow-y: auto; padding-right: 5px; }
+    .sidebar::-webkit-scrollbar { width: 8px; }
+    .sidebar::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+    .sidebar::-webkit-scrollbar-thumb { background: #ffcc80; border-radius: 4px; }
+    
+    /* 좌: 남학생, 우: 여학생을 나란히 배치하기 위한 레이아웃 */
+    .roster-layout { display: flex; gap: 10px; align-items: flex-start; }
+    
+    .roster-col { flex: 1; background: #fafafa; border: 3px dashed #ccc; border-radius: 10px; padding: 10px; min-height: 400px; }
+    #boyGroup { background-color: #e3f2fd; border-color: #90caf9; }
+    #girlGroup { background-color: #fce4ec; border-color: #f48fb1; }
+    .roster-col h4 { margin: 0 0 10px 0; text-align: center; font-size: 18px; color: #333; }
+
+    /* 빈자리 (배치된 후 남는 공간) */
+    .home-slot { position: relative; width: 100%; height: 40px; margin-bottom: 8px; background-color: #eeeeee; border: 2px dashed #bbbbbb; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+    .ghost-text { position: absolute; color: #999999; font-size: 14px; z-index: 1; user-select: none; }
+
+    /* 드래그 가능한 학생 이름표 */
+    .student-tag { position: relative; z-index: 2; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border-radius: 6px; border: 2px solid #5d4037; cursor: grab; font-weight: bold; font-size: 15px; user-select: none; box-sizing: border-box; }
+    .tag-boy { background-color: #90caf9; }
+    .tag-girl { background-color: #f48fb1; }
+
+    /* 책상 안으로 들어간 이름표 크기 조절 */
+    .desk .student-tag { width: 95%; height: 85%; border-width: 2px; font-size: 14px; }
+
+    .lock-btn { position: absolute; top: -10px; right: -10px; background: red; color: white; border: none; border-radius: 50%; width: 22px; height: 22px; font-size: 11px; cursor: pointer; display: none; z-index: 100; }
+    .desk:hover .lock-btn { display: block; }
+    
+    .info-msg { background-color: #fff9c4; border-left: 5px solid #fbc02d; padding: 10px; margin: 10px auto; text-align: left; display: inline-block; border-radius: 5px; font-size: 16px; color: #333;}
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1 id="mainTitle">🏫 자리 배치 준비 중...</h1>
+
+  <!-- 0단계 -->
+  <div id="step0" class="step active">
+    <h2>시작하기: 학급 정보 입력</h2>
+    <div class="setup-box">
+      <input type="number" id="grade" style="width:60px;" min="1" max="6"> 학년 &nbsp;
+      <input type="number" id="classNum" style="width:60px;" min="1" max="20"> 반
+    </div>
+    <br>
+    <div class="setup-box">
+      👦 남학생 수: <input type="number" id="numBoys" style="width:60px;" value="0" min="0" oninput="calcTotal()"> 명 <br><br>
+      👧 여학생 수: <input type="number" id="numGirls" style="width:60px;" value="0" min="0" oninput="calcTotal()"> 명
+      <div class="total-count" id="totalCountDisplay">총 인원: 0명</div>
+    </div>
+    <br>
+    <button class="btn-next" onclick="goStep1()">다음: 명렬표 작성 ➔</button>
+  </div>
+
+  <!-- 1단계 -->
+  <div id="step1" class="step">
+    <h2>1단계: 학생 명단 작성</h2>
+    <p>이름을 적고 <strong>엔터(Enter)키</strong>를 누르면 다음 칸으로 바로 넘어갑니다!</p>
+    <div class="name-input-grid">
+      <div class="name-column col-boy" id="boyInputs">
+        <h3>👦 남학생</h3>
+      </div>
+      <div class="name-column col-girl" id="girlInputs">
+        <h3>👧 여학생</h3>
+      </div>
+    </div>
+    <br>
+    <button onclick="goStep(0)">⬅ 이전</button>
+    <button class="btn-next" onclick="saveStudentsAndGoStep2()">다음: 교실 만들기 ➔</button>
+  </div>
+
+  <!-- 2단계 -->
+  <div id="step2" class="step">
+    <h2>2단계: 교실 책상 배치</h2>
+    <p>
+      1. 가로 세로 칸 수를 정해 [칸 만들기]를 누르세요.<br>
+      2. <strong>💡 칠판과 앞문은 마우스로 끌어서 자유롭게 위치를 옮기세요!</strong><br>
+      3. 책상을 클릭하면 숨겨져서 원하는 대형을 만들 수 있습니다.
+    </p>
+    가로(분단): <input type="number" id="cols" value="6" min="1" max="10" style="width:50px;"> 
+    세로(줄): <input type="number" id="rows" value="5" min="1" max="10" style="width:50px;">
+    <button onclick="createGrid()">칸 만들기</button>
+    
+    <div id="sharedClassroom" class="classroom-area">
+      <div class="draggable-obj door" id="roomDoor">앞 문</div>
+      <div class="draggable-obj chalkboard" id="roomChalkboard">🟩 칠 판 🟩</div>
+      <div id="gridContainer"></div>
+    </div>
+    
+    <br>
+    <button onclick="goStep(1)">⬅ 이전</button>
+    <button class="btn-next" onclick="goStep3()">다음: 자리 배치하기 ➔</button>
+  </div>
+
+  <!-- 3단계 -->
+  <div id="step3" class="step">
+    <h2>3단계: 두근두근 자리 배치</h2>
+    
+    <div class="info-msg">
+      💡 <strong>[자리 잠금(고정)]</strong> 배치된 학생의 책상에 마우스를 올리면 나타나는 🔴자물쇠를 누르세요. 랜덤 배치를 돌려도 그 학생은 이동하지 않습니다!
+    </div>
+    <br>
+    
+    <div>
+      <button class="btn-action" onclick="randomAssign()">🎲 랜덤 일괄 배치</button>
+      <button onclick="clearDesks()">🧹 모두 빈자리로</button>
+      <button class="btn-next" onclick="saveLayoutAndHistory()">💾 확정 및 기록 저장</button>
+      <button style="background-color: #ce93d8;" onclick="downloadImage()">📸 이미지로 저장</button>
+    </div>
+
+    <div class="layout-step3">
+      <!-- 좌측: 남 1열, 여 1열 병렬 배치 -->
+      <div class="sidebar" id="sidebarArea" ondrop="dropToSidebar(event)" ondragover="allowDrop(event)">
+        <div class="roster-layout">
+          <div class="roster-col" id="boyGroup">
+            <h4>👦 남학생</h4>
+            <div id="boyRoster"></div>
+          </div>
+          <div class="roster-col" id="girlGroup">
+            <h4>👧 여학생</h4>
+            <div id="girlRoster"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 우측: 교실 -->
+      <div id="step3ClassroomHolder"></div>
+    </div>
+
+    <br>
+    <button onclick="goStep(2)">⬅ 책상 대형 다시 수정하기</button>
+  </div>
+
+</div>
+
+<script>
+  let students = [];
+  let layout = []; 
+  let gridCols = 6;
+  let gridRows = 5;
+
+  function calcTotal() {
+    const b = parseInt(document.getElementById('numBoys').value) || 0;
+    const g = parseInt(document.getElementById('numGirls').value) || 0;
+    document.getElementById('totalCountDisplay').innerText = `총 인원: ${b + g}명`;
+  }
+
+  function goStep1() {
+    const grade = document.getElementById('grade').value;
+    const classNum = document.getElementById('classNum').value;
+    if(!grade || !classNum) { alert("학년과 반을 입력해주세요!"); return; }
+    
+    document.getElementById('mainTitle').innerText = `🏫 ${grade}학년 ${classNum}반 자리 배치`;
+    
+    const bCount = parseInt(document.getElementById('numBoys').value) || 0;
+    const gCount = parseInt(document.getElementById('numGirls').value) || 0;
+    if(bCount + gCount === 0) { alert("학생 수를 입력해주세요."); return; }
+
+    const boyDiv = document.getElementById('boyInputs');
+    const girlDiv = document.getElementById('girlInputs');
+    
+    boyDiv.innerHTML = '<h3>👦 남학생</h3>';
+    girlDiv.innerHTML = '<h3>👧 여학생</h3>';
+
+    let inputIds = [];
+
+    for(let i=1; i<=bCount; i++) {
+      let id = `input_boy_${i}`;
+      inputIds.push(id);
+      boyDiv.innerHTML += `<div class="name-row"><label>${i}번</label><input type="text" id="${id}"></div>`;
+    }
+    for(let i=1; i<=gCount; i++) {
+      let id = `input_girl_${i}`;
+      inputIds.push(id);
+      girlDiv.innerHTML += `<div class="name-row"><label>${i}번</label><input type="text" id="${id}"></div>`;
+    }
+
+    goStep(1);
+
+    setTimeout(() => {
+      inputIds.forEach((id, index) => {
+        const el = document.getElementById(id);
+        el.addEventListener("keydown", function(event) {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            if (index + 1 < inputIds.length) document.getElementById(inputIds[index + 1]).focus();
+            else el.blur(); 
+          }
+        });
+      });
+      if(inputIds.length > 0) document.getElementById(inputIds[0]).focus();
+    }, 100);
+  }
+
+  function goStep(step) {
+    document.querySelectorAll('.step').forEach(el => el.classList.remove('active'));
+    document.getElementById('step' + step).classList.add('active');
+    
+    const classroom = document.getElementById('sharedClassroom');
+    if(step === 2) {
+      document.getElementById('step2').insertBefore(classroom, document.getElementById('step2').lastElementChild.previousElementSibling);
+    } else if (step === 3) {
+      document.getElementById('step3ClassroomHolder').appendChild(classroom);
+    }
+  }
+
+  function saveStudentsAndGoStep2() {
+    students = [];
+    
+    let bNum = 1;
+    document.querySelectorAll('#boyInputs input[type="text"]').forEach(input => {
+      if(input.value.trim()) {
+        students.push({ id: 'stu_boy_' + bNum, num: bNum, name: input.value.trim(), gender: 'boy' });
+        bNum++;
+      }
+    });
+
+    let gNum = 1;
+    document.querySelectorAll('#girlInputs input[type="text"]').forEach(input => {
+      if(input.value.trim()) {
+        students.push({ id: 'stu_girl_' + gNum, num: gNum, name: input.value.trim(), gender: 'girl' });
+        gNum++;
+      }
+    });
+
+    if(students.length === 0) { alert("이름을 1명 이상 입력해주세요."); return; }
+    
+    goStep(2);
+    createGrid(); 
+  }
+
+  // ==== 드래그 가능한 칠판/앞문 ====
+  dragElement(document.getElementById("roomChalkboard"));
+  dragElement(document.getElementById("roomDoor"));
+
+  function dragElement(elmnt) {
+    var pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+    elmnt.onmousedown = dragMouseDown;
+    function dragMouseDown(e) {
+      e.preventDefault();
+      pos3 = e.clientX;
+      pos4 = e.clientY;
+      document.onmouseup = closeDragElement;
+      document.onmousemove = elementDrag;
+    }
+    function elementDrag(e) {
+      e.preventDefault();
+      pos1 = pos3 - e.clientX;
+      pos2 = pos4 - e.clientY;
+      pos3 = e.clientX;
+      pos4 = e.clientY;
+      elmnt.style.top = (elmnt.offsetTop - pos2) + "px";
+      elmnt.style.left = (elmnt.offsetLeft - pos1) + "px";
+    }
+    function closeDragElement() {
+      document.onmouseup = null;
+      document.onmousemove = null;
+    }
+  }
+
+  // ==== 2단계: 책상 세팅 ====
+  function createGrid() {
+    gridCols = parseInt(document.getElementById('cols').value);
+    gridRows = parseInt(document.getElementById('rows').value);
+    const container = document.getElementById('gridContainer');
+    container.style.gridTemplateColumns = `repeat(${gridCols}, 95px)`; 
+    container.innerHTML = '';
+    layout = [];
+
+    for (let i = 0; i < gridCols * gridRows; i++) {
+      layout.push(true);
+      const desk = document.createElement('div');
+      desk.className = 'desk active-desk';
+      desk.innerText = i + 1;
+      desk.onclick = function() {
+        layout[i] = !layout[i]; 
+        desk.style.opacity = layout[i] ? '1' : '0.1'; 
+        desk.classList.toggle('active-desk');
+      };
+      container.appendChild(desk);
+    }
+  }
+
+  // ==== 3단계: 자리 배치 및 명렬표 세팅 ====
+  function goStep3() {
+    const activeDeskCount = layout.filter(active => active).length;
+    if (activeDeskCount < students.length) {
+      alert(`책상이 부족합니다! 학생은 ${students.length}명인데 활성화된 책상은 ${activeDeskCount}개입니다.`);
+      return;
+    }
+    renderFinalGrid();
+    renderWaitingList();
+    goStep(3);
+  }
+
+  function renderFinalGrid() {
+    const container = document.getElementById('gridContainer');
+    container.innerHTML = '';
+
+    for (let i = 0; i < layout.length; i++) {
+      const desk = document.createElement('div');
+      if (layout[i]) {
+        desk.className = 'desk active-desk';
+        desk.id = 'desk_' + i;
+        desk.ondrop = dropToDesk;
+        desk.ondragover = allowDrop;
+        
+        const lockBtn = document.createElement('button');
+        lockBtn.className = 'lock-btn';
+        lockBtn.innerText = '🔒';
+        lockBtn.onclick = function(e) {
+          e.stopPropagation();
+          desk.classList.toggle('locked');
+        };
+        desk.appendChild(lockBtn);
+      } else {
+        desk.style.visibility = 'hidden'; 
+      }
+      container.appendChild(desk);
+    }
+  }
+
+  // 🌟 명렬표 세팅 (왼쪽: 남, 오른쪽: 여)
+  function renderWaitingList() {
+    const boyRoster = document.getElementById('boyRoster');
+    const girlRoster = document.getElementById('girlRoster');
+    boyRoster.innerHTML = '';
+    girlRoster.innerHTML = '';
+    
+    students.forEach((stu) => {
+      const slot = document.createElement('div');
+      slot.className = 'home-slot';
+      slot.id = 'home_' + stu.id;
+      
+      // 배경 빈자리 텍스트
+      slot.innerHTML = `<span class="ghost-text">${stu.num}. ${stu.name}</span>`;
+
+      const tag = document.createElement('div');
+      tag.className = `student-tag tag-${stu.gender}`;
+      tag.id = stu.id;
+      tag.draggable = true;
+      tag.ondragstart = dragStart;
+      
+      // 이름표 태그에 번호 + 이름 함께 표시
+      tag.innerText = `${stu.num}. ${stu.name}`;
+      tag.dataset.home = slot.id; 
+      
+      slot.appendChild(tag); 
+      
+      if(stu.gender === 'boy') boyRoster.appendChild(slot);
+      else girlRoster.appendChild(slot);
+    });
+  }
+
+  // ==== 드래그 앤 드롭 함수 ====
+  function allowDrop(ev) { ev.preventDefault(); }
+  function dragStart(ev) { ev.dataTransfer.setData("text", ev.target.id); }
+  
+  function dropToDesk(ev) {
+    ev.preventDefault();
+    const data = ev.dataTransfer.getData("text");
+    const tag = document.getElementById(data);
+    let targetDesk = ev.target.closest('.desk');
+    
+    if (targetDesk && !targetDesk.classList.contains('locked')) {
+      const existingTag = targetDesk.querySelector('.student-tag');
+      if (existingTag) {
+        // 원래 위치(홈 슬롯)로 되돌리기
+        document.getElementById(existingTag.dataset.home).appendChild(existingTag);
+      }
+      targetDesk.appendChild(tag);
+    }
+  }
+
+  function dropToSidebar(ev) {
+    ev.preventDefault();
+    const data = ev.dataTransfer.getData("text");
+    const tag = document.getElementById(data);
+    if(tag) {
+      document.getElementById(tag.dataset.home).appendChild(tag);
+    }
+  }
+
+  // ==== 랜덤 배치 ====
+  function randomAssign() {
+    const availableDesks = Array.from(document.querySelectorAll('#gridContainer .desk.active-desk:not(.locked)'));
+    const waitingTags = Array.from(document.querySelectorAll('.home-slot .student-tag'));
+
+    waitingTags.sort(() => Math.random() - 0.5);
+
+    waitingTags.forEach((tag) => {
+      if (availableDesks.length > 0) {
+        const desk = availableDesks.pop();
+        desk.appendChild(tag);
+      }
+    });
+
+    checkHistoryWarning(); 
+  }
+
+  // ==== 모두 비우기 ====
+  function clearDesks() {
+    const activeDesks = document.querySelectorAll('#gridContainer .desk.active-desk:not(.locked)');
+    activeDesks.forEach(desk => {
+      const tag = desk.querySelector('.student-tag');
+      if (tag) document.getElementById(tag.dataset.home).appendChild(tag);
+    });
+  }
+
+  // ==== 히스토리 기록 및 경고 ====
+  function saveLayoutAndHistory() {
+    let currentHistory = {};
+    const desks = document.querySelectorAll('#gridContainer .desk.active-desk');
+    desks.forEach(desk => {
+      const tag = desk.querySelector('.student-tag');
+      if (tag) currentHistory[tag.innerText] = desk.id; 
+    });
+    
+    let pastHistories = JSON.parse(localStorage.getItem('seatingHistories')) || [];
+    pastHistories.push(currentHistory);
+    localStorage.setItem('seatingHistories', JSON.stringify(pastHistories));
+    
+    alert("현재 자리 배치가 브라우저에 안전하게 기록되었습니다!");
+  }
+
+  function checkHistoryWarning() {
+    let pastHistories = JSON.parse(localStorage.getItem('seatingHistories')) || [];
+    if (pastHistories.length === 0) return; 
+
+    const desks = document.querySelectorAll('#gridContainer .desk.active-desk');
+    let warnings = [];
+
+    desks.forEach(desk => {
+      const tag = desk.querySelector('.student-tag');
+      if (tag) {
+        const studentName = tag.innerText; 
+        const currentSeat = desk.id;
+        pastHistories.forEach((history, round) => {
+          if (history[studentName] === currentSeat) {
+            warnings.push(`'${studentName}' 학생이 ${round + 1}회차 배치 때와 똑같은 자리에 배정되었습니다.`);
+          }
+        });
+      }
+    });
+
+    if (warnings.length > 0) alert("🚨 자리 중복 경고!\n\n" + warnings.join('\n'));
+  }
+
+  // ==== 이미지 캡처 ====
+  function downloadImage() {
+    const captureDiv = document.getElementById('sharedClassroom');
+    html2canvas(captureDiv, { backgroundColor: "#f1f8e9" }).then(canvas => {
+      const link = document.createElement('a');
+      link.download = document.getElementById('mainTitle').innerText + ' 자리배치표.png';
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    });
+  }
+</script>
+
+</body>
+</html>
